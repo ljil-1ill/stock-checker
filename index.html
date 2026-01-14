@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Yahoo Finance 주가 조회</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #111;
+      color: #eee;
+      margin: 0;
+      padding: 2rem;
+      text-align: center;
+    }
+    h1 { font-size: 2.5rem; margin-bottom: 1rem; }
+    .input-group {
+      max-width: 500px;
+      margin: 0 auto 2rem;
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+    }
+    input[type="text"] {
+      padding: 1rem;
+      font-size: 1.2rem;
+      width: 200px;
+      background: #333;
+      border: none;
+      border-radius: 8px;
+      color: #eee;
+    }
+    button {
+      padding: 1rem 2rem;
+      font-size: 1.2rem;
+      background: #4CAF50;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover { background: #66bb6a; }
+    .result {
+      max-width: 600px;
+      margin: 2rem auto;
+      padding: 2rem;
+      background: #222;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      display: none;
+    }
+    .price { font-size: 3rem; margin: 1rem 0; }
+    .change { font-size: 1.5rem; }
+    .positive { color: #4CAF50; }
+    .negative { color: #F44336; }
+    .error { color: #F44336; font-size: 1.2rem; }
+    .loading { font-size: 1.2rem; margin: 2rem; }
+  </style>
+</head>
+<body>
+  <h1>Yahoo Finance 주가 조회</h1>
+  <p>티커 심볼(예: AAPL, TSLA, 005930.KS)을 입력하세요</p>
+  
+  <div class="input-group">
+    <input type="text" id="ticker" placeholder="예: AAPL" autofocus />
+    <button onclick="fetchStock()">조회</button>
+  </div>
+
+  <div id="loading" class="loading" style="display:none;">데이터를 불러오는 중...</div>
+  <div id="result" class="result">
+    <h2 id="name"></h2>
+    <div class="price" id="price"></div>
+    <div class="change" id="change"></div>
+    <p id="details"></p>
+  </div>
+
+  <div id="error" class="error" style="display:none;"></div>
+
+  <script>
+    async function fetchStock() {
+      const tickerInput = document.getElementById("ticker").value.trim().toUpperCase();
+      if (!tickerInput) {
+        showError("티커를 입력해주세요.");
+        return;
+      }
+
+      document.getElementById("loading").style.display = "block";
+      document.getElementById("result").style.display = "none";
+      document.getElementById("error").style.display = "none";
+
+      try {
+        // Yahoo Finance 공개 quote 엔드포인트 (CORS 허용됨)
+        const response = await fetch(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${tickerInput}`);
+        
+        if (!response.ok) throw new Error("데이터를 가져오지 못했습니다.");
+
+        const data = await response.json();
+        const quote = data.quoteResponse.result[0];
+
+        if (!quote) throw new Error("유효하지 않은 티커입니다.");
+
+        // 현재 가격
+        const price = quote.regularMarketPrice.toFixed(2);
+        // 변화량 및 퍼센트
+        const change = quote.regularMarketChange.toFixed(2);
+        const changePercent = quote.regularMarketChangePercent.toFixed(2);
+
+        // 표시
+        document.getElementById("name").textContent = quote.longName || quote.shortName || tickerInput;
+        document.getElementById("price").textContent = `$${price}`; // USD 기준 (한국 주식도 비슷하게 표시)
+        const changeEl = document.getElementById("change");
+        changeEl.textContent = `${change > 0 ? '+' : ''}${change} (${changePercent > 0 ? '+' : ''}${changePercent}%)`;
+        changeEl.className = "change " + (change > 0 ? "positive" : change < 0 ? "negative" : "");
+
+        document.getElementById("details").textContent = 
+          `시가: ${quote.regularMarketOpen?.toFixed(2)} | 고가: ${quote.regularMarketDayHigh?.toFixed(2)} | 저가: ${quote.regularMarketDayLow?.toFixed(2)} | 거래량: ${quote.regularMarketVolume?.toLocaleString()}`;
+
+        document.getElementById("result").style.display = "block";
+      } catch (err) {
+        showError(err.message || "오류가 발생했습니다. 티커를 확인해주세요.");
+      } finally {
+        document.getElementById("loading").style.display = "none";
+      }
+    }
+
+    function showError(msg) {
+      document.getElementById("error").textContent = msg;
+      document.getElementById("error").style.display = "block";
+      document.getElementById("result").style.display = "none";
+    }
+
+    // 엔터키로도 조회 가능
+    document.getElementById("ticker").addEventListener("keypress", e => {
+      if (e.key === "Enter") fetchStock();
+    });
+  </script>
+</body>
+</html>
