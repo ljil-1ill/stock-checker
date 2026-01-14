@@ -20,11 +20,12 @@
       display: flex;
       gap: 1rem;
       justify-content: center;
+      flex-wrap: wrap;
     }
     input[type="text"] {
       padding: 1rem;
       font-size: 1.2rem;
-      width: 200px;
+      width: 220px;
       background: #333;
       border: none;
       border-radius: 8px;
@@ -53,13 +54,13 @@
     .change { font-size: 1.5rem; }
     .positive { color: #4CAF50; }
     .negative { color: #F44336; }
-    .error { color: #F44336; font-size: 1.2rem; }
+    .error { color: #F44336; font-size: 1.2rem; margin: 2rem; }
     .loading { font-size: 1.2rem; margin: 2rem; }
   </style>
 </head>
 <body>
   <h1>Yahoo Finance 주가 조회</h1>
-  <p>티커 심볼(예: AAPL, TSLA, 005930.KS)을 입력하세요</p>
+  <p>티커 심볼을 입력하세요 (예: AAPL, TSLA, 005930.KS)</p>
   
   <div class="input-group">
     <input type="text" id="ticker" placeholder="예: AAPL" autofocus />
@@ -89,35 +90,39 @@
       document.getElementById("error").style.display = "none";
 
       try {
-        // Yahoo Finance 공개 quote 엔드포인트 (CORS 허용됨)
-        const response = await fetch(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${tickerInput}`);
+        // CORS 우회를 위한 무료 프록시 사용
+        const yahooUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${tickerInput}`;
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`;
+
+        const response = await fetch(proxyUrl);
         
         if (!response.ok) throw new Error("데이터를 가져오지 못했습니다.");
 
         const data = await response.json();
         const quote = data.quoteResponse.result[0];
 
-        if (!quote) throw new Error("유효하지 않은 티커입니다.");
+        if (!quote) throw new Error("유효하지 않은 티커입니다. (예: AAPL, TSLA, 005930.KS)");
 
-        // 현재 가격
-        const price = quote.regularMarketPrice.toFixed(2);
-        // 변화량 및 퍼센트
-        const change = quote.regularMarketChange.toFixed(2);
-        const changePercent = quote.regularMarketChangePercent.toFixed(2);
+        const price = quote.regularMarketPrice?.toFixed(2) || "N/A";
+        const change = quote.regularMarketChange?.toFixed(2) || 0;
+        const changePercent = quote.regularMarketChangePercent?.toFixed(2) || 0;
 
-        // 표시
         document.getElementById("name").textContent = quote.longName || quote.shortName || tickerInput;
-        document.getElementById("price").textContent = `$${price}`; // USD 기준 (한국 주식도 비슷하게 표시)
+        document.getElementById("price").textContent = `$${price}`;
         const changeEl = document.getElementById("change");
         changeEl.textContent = `${change > 0 ? '+' : ''}${change} (${changePercent > 0 ? '+' : ''}${changePercent}%)`;
         changeEl.className = "change " + (change > 0 ? "positive" : change < 0 ? "negative" : "");
 
         document.getElementById("details").textContent = 
-          `시가: ${quote.regularMarketOpen?.toFixed(2)} | 고가: ${quote.regularMarketDayHigh?.toFixed(2)} | 저가: ${quote.regularMarketDayLow?.toFixed(2)} | 거래량: ${quote.regularMarketVolume?.toLocaleString()}`;
+          `시가: ${quote.regularMarketOpen?.toFixed(2) || "N/A"} | ` +
+          `고가: ${quote.regularMarketDayHigh?.toFixed(2) || "N/A"} | ` +
+          `저가: ${quote.regularMarketDayLow?.toFixed(2) || "N/A"} | ` +
+          `거래량: ${quote.regularMarketVolume?.toLocaleString() || "N/A"} | ` +
+          `시장: ${quote.market || "N/A"}`;
 
         document.getElementById("result").style.display = "block";
       } catch (err) {
-        showError(err.message || "오류가 발생했습니다. 티커를 확인해주세요.");
+        showError(err.message || "오류가 발생했습니다. 티커를 다시 확인해주세요.");
       } finally {
         document.getElementById("loading").style.display = "none";
       }
@@ -129,7 +134,7 @@
       document.getElementById("result").style.display = "none";
     }
 
-    // 엔터키로도 조회 가능
+    // 엔터키로 조회
     document.getElementById("ticker").addEventListener("keypress", e => {
       if (e.key === "Enter") fetchStock();
     });
